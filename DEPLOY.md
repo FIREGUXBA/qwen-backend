@@ -2,14 +2,14 @@
 
 [项目说明](README.md) · [接口文档](API.md) · [OpenAPI 文件](openapi.json)
 
-以下命令适用于 Linux 和 Bash。示例使用 Python 3.12，项目要求 Python 3.10 或以上。请将压缩包解压到可写目录，并在包含 `pyproject.toml` 的 `qwen_causal_backend-0.2.2/` 目录执行命令。API 与 vLLM 使用独立虚拟环境。已有可用引擎的部署只需安装 API 环境。
+以下命令适用于 Linux 和 Bash。示例使用 Python 3.12，项目要求 Python 3.10 或以上。请在包含 `pyproject.toml` 的仓库根目录 `qwen-backend/` 执行命令。如果使用源码压缩包，请先解压到可写目录并进入包含 `pyproject.toml` 的目录。API 与 vLLM 使用独立虚拟环境。已有可用引擎的部署只需安装 API 环境。
 
 ## 1. 准备模型文件
 
 默认按以下布局解析路径。模型和适配器需自行提供，示例中的 `models/`、`outputs/` 与 `pyproject.toml` 同级。
 
 ```text
-qwen_causal_backend-0.2.2/
+qwen-backend/
 ├── pyproject.toml
 ├── api_module/
 ├── causal_module/
