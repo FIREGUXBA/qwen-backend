@@ -132,11 +132,16 @@ curl -sS "$BASE/v1/chat/completions" -H 'Content-Type: application/json' -d '{
 
 ```bash
 curl -N "$BASE/v1/chat/completions" -H 'Content-Type: application/json' -d '{
-  "messages": [{"role": "user", "content": "你好"}], "max_tokens": 32, "stream": true
+  "messages": [{"role": "user", "content": "你好"}], "max_tokens": 32, "stream": true,
+  "stream_options": {"include_usage": true, "continuous_usage_stats": true}
 }'
 ```
 
 成功时响应类型为 `text/event-stream`。逐个处理 `data:` 事件并拼接 `choices[0].delta.content`，跳过没有文本的增量，以 `data: [DONE]` 结束。若连接提前关闭且没有结束标记，应按未完成处理。
+
+开启 `include_usage` 后，`[DONE]` 前有一个 `choices: []` 的统计事件。开启 `continuous_usage_stats` 后，中间事件还会返回累计 token 数，不要逐帧相加。`start.py` 默认启用前缀缓存明细，最终事件和非流式响应的 `usage.prompt_tokens_details.cached_tokens` 为本次请求命中的输入 token 数，未命中为 `0`。命中率为该值除以 `usage.prompt_tokens`。中途断开时可能拿不到最终统计，缺失字段表示未知。
+
+分开部署时先确认 vLLM 0.11.2 带 `--enable-prompt-tokens-details` 启动，再在 API 的 YAML 中配置 `enable_prompt_tokens_details: true`，以便将引擎省略的零命中补为 `0`。未确认上游支持时，API 默认原样转发。
 
 ## 3. 健康检查与错误处理
 

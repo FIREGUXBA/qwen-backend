@@ -26,6 +26,7 @@ DEFAULTS = {
     "max_num_seqs": 64,
     "max_num_batched_tokens": 2048,
     "enable_prefix_caching": True,
+    "enable_prompt_tokens_details": True,
     "enable_chunked_prefill": True,
     "enforce_eager": False,
     "enable_lora": True,
@@ -72,7 +73,7 @@ def build_argv(cfg: dict) -> list[str]:
         "--max-num-batched-tokens",
         str(cfg["max_num_batched_tokens"]),
     ]
-    for name in ("enable_prefix_caching", "enable_chunked_prefill"):
+    for name in ("enable_prefix_caching", "enable_chunked_prefill", "enable_prompt_tokens_details"):
         flag = name.replace("_", "-")
         argv.append(f"--{flag}" if cfg[name] else f"--no-{flag}")
     if cfg["enforce_eager"]:

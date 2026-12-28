@@ -11,6 +11,7 @@ gpu_memory_utilization: 0.75
 max_num_seqs: 64
 max_num_batched_tokens: 2048
 enable_prefix_caching: true
+enable_prompt_tokens_details: true
 enable_chunked_prefill: true
 enforce_eager: false
 enable_lora: true

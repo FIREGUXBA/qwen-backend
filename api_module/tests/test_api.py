@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from api_module.app import create_app
 from api_module.config import load_config
+from vllm_module.serve import DEFAULTS as ENGINE_DEFAULTS, build_argv
 
 DOC = {
     "doc_id": "D1", "doc_name": "降雨", "doc_text": "大雨导致道路积水。",
@@ -90,6 +91,44 @@ class BackendTest(unittest.TestCase):
         error = self.api.post(path, json={**body, "stream": True, "max_tokens": -1})
         self.assertEqual(error.status_code, 400)
         self.assertEqual(error.json()["error"], "bad limit")
+
+    def test_prompt_details_flag(self):
+        self.assertIn("--enable-prompt-tokens-details", build_argv(ENGINE_DEFAULTS))
+        disabled = {**ENGINE_DEFAULTS, "enable_prompt_tokens_details": False}
+        self.assertIn("--no-enable-prompt-tokens-details", build_argv(disabled))
+
+    def test_stream_cache_usage(self):
+        self.api.app.state.cfg["enable_prompt_tokens_details"] = True
+        first = {'choices': [{'delta': {'content': '春'}}], 'usage': {'prompt_tokens': 80}}
+        final = {'choices': [], 'usage': {'prompt_tokens': 80, 'completion_tokens': 1}}
+        options = {'include_usage': True, 'continuous_usage_stats': True}
+        body = {'messages': [{'role': 'user', 'content': '你好'}], 'stream': True, 'stream_options': options}
+        for hit in (0, 64):
+            if hit:
+                final['usage']['prompt_tokens_details'] = {'cached_tokens': hit}
+            raw = ''.join(f'data: {json.dumps(obj, ensure_ascii=False)}\r\n\r\n' for obj in [first, final])
+
+            async def chunks():
+                for byte in (raw + 'data: [DONE]\n\n').encode():
+                    yield bytes([byte])
+
+            with patch.object(self.api.app.state.models.client, 'completions',
+                              return_value=httpx.Response(200, content=chunks())) as completions:
+                response = self.api.post('/v1/chat/completions', json=body)
+            self.assertEqual(completions.call_args.args[0]['stream_options'], options)
+            delta, summary, done, _ = response.text.split('\n\n')
+            self.assertEqual(json.loads(delta[5:]), first)
+            self.assertEqual(json.loads(summary[5:])['usage']['prompt_tokens_details']['cached_tokens'], hit)
+            self.assertEqual(done, 'data: [DONE]')
+
+    def test_nonstream_cache_usage_requires_known_engine_support(self):
+        body = {'messages': [{'role': 'user', 'content': '你好'}]}
+        for enabled in (False, True):
+            self.api.app.state.cfg['enable_prompt_tokens_details'] = enabled
+            upstream = httpx.Response(200, json={'choices': [], 'usage': {'prompt_tokens': 80}})
+            with patch.object(self.api.app.state.models.client, 'completions', return_value=upstream):
+                usage = self.api.post('/v1/chat/completions', json=body).json()['usage']
+            self.assertEqual(usage.get('prompt_tokens_details'), {'cached_tokens': 0} if enabled else None)
 
     def test_frozen_sampling_parameters(self):
         body = {

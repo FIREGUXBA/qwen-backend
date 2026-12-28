@@ -39,6 +39,7 @@ def settings(root, gpu, engine_port, api_port):
                   host='127.0.0.1', port=engine_port, enable_lora=True)
     api = load_config()
     api.update(tokenizer_path=str(base), causal_model='ordered-best', chat_adapters=list(adapters),
+               enable_prompt_tokens_details=engine['enable_prompt_tokens_details'],
                text_model=engine['served_model_name'], host='127.0.0.1', port=api_port,
                vllm_base_url=f'http://127.0.0.1:{engine_port}/v1')
     return engine, api
