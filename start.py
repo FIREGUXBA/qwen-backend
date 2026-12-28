@@ -98,8 +98,7 @@ def main():
     children = []
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     with tempfile.TemporaryDirectory() as tmp:
-        env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', NO_PROXY='127.0.0.1,localhost',
-                   no_proxy='127.0.0.1,localhost')
+        env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', NO_PROXY='*', no_proxy='*')
         try:
             for module, cfg in [('vllm_module', engine), ('api_module', api)]:
                 config = Path(tmp) / f'{module}.yaml'
