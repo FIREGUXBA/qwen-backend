@@ -28,6 +28,8 @@ nvidia-smi
 .venv/bin/python start.py --gpu 2
 ```
 
+在允许共享的 40 GiB GPU 上，可改用 `.venv/bin/python start.py --gpu 2 --shared-gpu`。此模式允许卡上已有计算进程，要求至少 24 GiB 空闲，使用 50% 显存预算、eager 模式、最多 8 条并行序列和 16384 token 上下文。该预算并非硬性显存隔离，其他作业增长时仍可能显存不足。
+
 可用 `--models-dir /path/to/qwen-models` 指定其他根目录，用 `--vllm-port 8012 --api-port 8022` 修改端口。`--dry-run` 检查文件可读性并输出配置。启动时若 GPU 已有计算进程或端口占用会退出。两个服务只监听本机，任务保存在 `runs/api_jobs/`。按 `Ctrl+C` 或向启动器发送 `SIGTERM` 停止两项服务。更换权重后重启。`forecast/` 放入同名的两个适配器文件后会注册为 `forecast`，非空但文件缺失时启动会报错。
 
 ```bash

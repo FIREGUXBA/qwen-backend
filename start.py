@@ -68,10 +68,15 @@ def main():
     parser.add_argument('--vllm-port', type=int, default=8012)
     parser.add_argument('--api-port', type=int, default=8022)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--shared-gpu', action='store_true', help='40 GiB 共享卡低显存模式，需至少 24 GiB 空闲')
     args = parser.parse_args()
     root = args.models_dir.resolve()
     os.chdir(Path(__file__).resolve().parent)
     engine, api = settings(root, args.gpu, args.vllm_port, args.api_port)
+    if args.shared_gpu:
+        engine.update(gpu_memory_utilization=0.50, enforce_eager=True, max_model_len=16384,
+                      max_num_seqs=8, max_num_batched_tokens=1024)
+        api['max_context_tokens'] = 16384
     if args.dry_run:
         print(yaml.safe_dump({'vllm': engine, 'api': api}))
         return
@@ -82,7 +87,13 @@ def main():
             sock.listen()
     busy = subprocess.check_output(['nvidia-smi', '-i', str(args.gpu), '--query-compute-apps=pid',
                                     '--format=csv,noheader'], text=True).strip()
-    if busy:
+    if args.shared_gpu:
+        info = subprocess.check_output(['nvidia-smi', '-i', str(args.gpu), '--query-gpu=memory.free,memory.total',
+                                        '--format=csv,noheader,nounits'], text=True)
+        free, total = map(int, info.split(','))
+        if free < max(24576, total / 2 + 4096):
+            raise SystemExit(f'共享模式显存余量不足，当前空闲 {free} MiB')
+    elif busy:
         raise SystemExit(f'GPU {args.gpu} 已有计算进程：{busy}')
     children = []
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
