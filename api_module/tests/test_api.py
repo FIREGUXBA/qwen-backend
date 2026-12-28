@@ -40,6 +40,8 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(request.url.path, "/v1/chat/completions")
         body = json.loads(request.content)
         self.requests.append(body)
+        if body["model"] == "ordered-best":
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"is_causal":true}'}}]})
         if body["model"] == "causal-best":
             await self.block.wait()
             text = '{"is_causal":true,"cause":"事件1","effect":"事件2"}'
@@ -55,6 +57,25 @@ class BackendTest(unittest.TestCase):
         self.assertEqual([m["id"] for m in self.api.get("/v1/models").json()["data"]], ["qwen3-8b"])
         self.models.pop()
         self.assertEqual(self.api.get("/health").status_code, 503)
+
+    def test_shared_adapter(self):
+        self.models = ["qwen3-8b", "ordered-best"]
+        with tempfile.TemporaryDirectory() as tmp, TestClient(create_app({
+            "jobs_dir": tmp, "causal_model": "ordered-best", "chat_adapters": ["ordered-best"],
+        })) as api:
+            self.assertEqual([m["id"] for m in api.get("/v1/models").json()["data"]], self.models)
+            body = {"model": "ordered-best", "messages": [{"role": "user", "content": "判断"}]}
+            self.assertEqual(api.post("/v1/chat/completions", json=body).status_code, 200)
+            self.assertEqual(self.requests[-1]["model"], "ordered-best")
+            path = api.post("/v1/causal/jobs", json=DOC).headers["Location"]
+            for _ in range(100):
+                job = api.get(path).json()
+                if job["status"] == "succeeded":
+                    break
+                time.sleep(0.01)
+            self.assertIn("事件1是否导致", self.requests[-1]["messages"][-1]["content"])
+            edge, = job["result"]["graph"]["causal_edges"]
+            self.assertEqual((edge["cause"], edge["effect"]), ("a", "b"))
 
     def test_chat_and_stream(self):
         path = "/v1/chat/completions"

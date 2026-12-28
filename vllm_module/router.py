@@ -11,7 +11,7 @@ router = APIRouter(prefix="/v1", tags=["vLLM"])
 
 @router.get("/models", summary="列出可直接调用的文本模型")
 async def models(request: Request) -> Models:
-    return Models(data=[ModelInfo(id=request.app.state.models.text_model)])
+    return Models(data=[ModelInfo(id=name) for name in request.app.state.models.chat_models])
 
 
 @router.post(

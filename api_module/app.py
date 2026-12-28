@@ -40,7 +40,7 @@ def create_app(config: dict | None = None) -> FastAPI:
             max_keepalive_connections=int(cfg["max_keepalive_connections"]),
         )
         try:
-            app.state.models = ModelService(client, cfg["text_model"], cfg["causal_model"])
+            app.state.models = ModelService(client, cfg["text_model"], cfg["causal_model"], cfg.get("chat_adapters", []))
             await app.state.models.check_models()
             app.state.counter = TokenCounter(cfg["tokenizer_path"])
             jobs = JobManager(

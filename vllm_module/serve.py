@@ -80,6 +80,7 @@ def build_argv(cfg: dict) -> list[str]:
     if cfg.get("enable_lora"):
         argv += ["--enable-lora", "--max-lora-rank", str(cfg["max_lora_rank"])]
         if cfg["adapters"]:
+            argv += ["--max-loras", str(len(cfg["adapters"]))]
             argv.append("--lora-modules")
             argv += [f"{name}={path}" for name, path in cfg["adapters"].items()]
     return argv

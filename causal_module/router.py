@@ -26,6 +26,7 @@ async def create_job(body: CausalRequest, request: Request, response: Response) 
             max_events=int(cfg["max_events"]),
             max_context_tokens=int(cfg["max_context_tokens"]),
             max_new_tokens=int(cfg["max_new_tokens"]),
+            model=cfg["causal_model"],
         )
     except ValueError as exc:
         raise HTTPException(422, exc.args[0]) from exc

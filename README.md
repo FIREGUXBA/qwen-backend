@@ -1,4 +1,14 @@
-# Qwen 因果预测后端 · v0.2.2
+# Qwen 推理与因果预测后端
+
+## 共享模型一键启动
+
+首次部署按 [DEPLOY.md](DEPLOY.md) 安装 GPU 依赖。准备 `base/Qwen3-8B/` 和 `adapters/causal/` 后，从仓库根目录运行以下命令。请先确认 GPU 编号及占用情况。
+
+```bash
+.venv/bin/python start.py --gpu 2 --models-dir /DATACENTER4/qwen-models
+```
+
+启动器先启动 vLLM（8012），再启动 FastAPI（8022）。在另一终端访问 [健康检查](http://127.0.0.1:8022/health) 或 [接口文档](http://127.0.0.1:8022/docs)。`Ctrl+C` 停止两项服务。共享模式下，因果任务按时间顺序使用 `ordered-best`，通用对话可选择基座或已加载的适配器。
 
 这个源码包提供文档内事件因果图预测、三节点结构拆分和 OpenAI 兼容的文本对话接口。调用方提交文档全文及已抽取的事件，后端将事件两两配对，调用模型判别因果方向，再返回含节点和有向边的图。
 
@@ -10,7 +20,7 @@
 
 ## 服务与代码入口
 
-应用默认连接本机 `http://127.0.0.1:8020`，FastAPI 再调用 `http://127.0.0.1:8010/v1` 的 vLLM 引擎。先启动引擎，再启动 API。若已有兼容引擎，可按部署说明直接配置 API。
+独立启动两个模块时沿用旧版端口 8020 和 8010。若已有兼容引擎，可按部署说明直接配置 API。
 
 | 目录 | 职责 | 入口和配置 |
 |---|---|---|
@@ -23,7 +33,7 @@
 按 [部署说明](DEPLOY.md) 启动两个服务后，在新终端运行以下命令。默认只返回完整因果图，`split` 设为 `true` 时额外提取三节点结构。
 
 ```bash
-export BASE=http://127.0.0.1:8020
+export BASE=http://127.0.0.1:8022
 curl -fsS "$BASE/health"
 curl -i "$BASE/v1/causal/jobs" -H 'Content-Type: application/json' -d '{
   "doc_id":"demo-01", "doc_name":"交通通报",
@@ -33,8 +43,8 @@ curl -i "$BASE/v1/causal/jobs" -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-收到 `202` 后，用响应头 `Location` 中的路径向同一服务发起 GET。等 `status` 变成 `succeeded` 后读取 `result.graph.causal_edges`，同时查看 `warnings`。完整的命令行示例见 [接口文档](API.md)。服务运行时也可打开 [Swagger UI](http://127.0.0.1:8020/docs)。
+收到 `202` 后，用响应头 `Location` 中的路径向同一服务发起 GET。等 `status` 变成 `succeeded` 后读取 `result.graph.causal_edges`，同时查看 `warnings`。完整的命令行示例见 [接口文档](API.md)。
 
 ## 版本范围
 
-本包保留 v0.2.2 原始源码，模型权重、分词器、数据集及运行日志需另备。默认因果任务使用 `causal-best`，正例输出需要 `cause` 和 `effect`。`ordered-best` 的有序二分类输出、DAG 去环和最小费用流完整链拆分属于后续实验，未集成到本版接口。`split=true` 提供链、分叉和汇聚三种三节点结构。
+模型权重及分词器另备。独立模块仍支持 `causal-best` 的方向判别格式。`split=true` 提供链、分叉和汇聚三种三节点结构，未集成最小费用流完整链拆分。

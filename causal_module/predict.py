@@ -37,7 +37,7 @@ def normalize_slot(value):
     return compact if compact in SLOTS else None
 
 
-def parse_output(raw: str):
+def parse_output(raw: str, *, model: str = ""):
     """返回 (parsed, error)，与 scripts/eval_lib.py 口径一致。"""
     if not raw or not raw.strip():
         return None, "empty"
@@ -59,6 +59,8 @@ def parse_output(raw: str):
     is_causal = obj.get("is_causal")
     if not isinstance(is_causal, bool):
         return None, "bad_is_causal"
+    if model == "ordered-best" and is_causal:
+        return {"is_causal": True, "cause": "事件1", "effect": "事件2"}, None
     cause = normalize_slot(obj.get("cause"))
     effect = normalize_slot(obj.get("effect"))
     if is_causal:
@@ -131,12 +133,12 @@ async def predict_graph(
                         raw = await client.chat(
                             SYSTEM_PROMPT,
                             build_user_prompt(
-                                theme_name, doc_text, _event_text(pair[0]), _event_text(pair[1])
+                                theme_name, doc_text, _event_text(pair[0]), _event_text(pair[1]), model=model
                             ),
                             model=model,
                             max_tokens=max_new_tokens,
                         )
-                        parsed, error = parse_output(raw)
+                        parsed, error = parse_output(raw, model=model)
                     except Exception as exc:  # noqa: BLE001 - 单对错误按既有重试策略处理
                         last_error = f"request_error: {exc}"
                         continue
@@ -199,6 +201,7 @@ def _doc_budget(
     max_input_tokens: int,
     max_new_tokens: int,
     margin: int,
+    model: str,
 ) -> int:
     """按 chat template 实测最长两个事件的开销，再给 doc_text 留预算。"""
     usable = [e for e in ordered_events(events) if _event_text(e)]
@@ -206,7 +209,7 @@ def _doc_budget(
     if len(longest) < 2:
         return max(1, max_input_tokens - max_new_tokens - margin - 64)
     probe = build_user_prompt(
-        theme_name, "", _event_text(longest[0]), _event_text(longest[1])
+        theme_name, "", _event_text(longest[0]), _event_text(longest[1]), model=model
     )
     overhead = counter.count_chat(SYSTEM_PROMPT, probe)
     return max(1, max_input_tokens - max_new_tokens - overhead - margin)
@@ -279,6 +282,7 @@ async def predict_dataset(
                     max_input_tokens,
                     max_new_tokens,
                     prompt_overhead_tokens,
+                    model,
                 )
                 doc_text = build_doc_text(root, theme_id, events, counter, doc_budget)
                 graph = await predict_graph(

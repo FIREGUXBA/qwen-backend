@@ -2,6 +2,45 @@
 
 [项目说明](README.md) · [接口文档](API.md) · [OpenAPI 文件](openapi.json)
 
+## 一键部署共享模型（推荐）
+
+在 Linux GPU 服务器的 `qwen-backend/` 目录执行。推荐 Python 3.12，使用支持 BF16 的 GPU 和与 vLLM 0.11.2 匹配的驱动。基座目录需要完整 Hugging Face 权重、配置和分词器。适配器使用相同 Qwen3-8B 基座训练，默认最大 rank 为 32。
+
+```text
+/DATACENTER4/qwen-models/
+├── base/Qwen3-8B/
+└── adapters/
+    ├── causal/                # ordered-best 有序因果二分类
+    │   ├── adapter_config.json
+    │   └── adapter_model.safetensors
+    └── forecast/              # 可选，空目录或不存在时跳过
+```
+
+```bash
+# 新机器首次安装
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install '.[gpu]'
+
+# 核对设备及文件路径，确认显存充足后启动
+nvidia-smi
+.venv/bin/python start.py --gpu 2 --dry-run
+.venv/bin/python start.py --gpu 2
+```
+
+可用 `--models-dir /path/to/qwen-models` 指定其他根目录，用 `--vllm-port 8012 --api-port 8022` 修改端口。`--dry-run` 检查文件可读性并输出配置。启动时若 GPU 已有计算进程或端口占用会退出。两个服务只监听本机，任务保存在 `runs/api_jobs/`。按 `Ctrl+C` 或向启动器发送 `SIGTERM` 停止两项服务。更换权重后重启。`forecast/` 放入同名的两个适配器文件后会注册为 `forecast`，非空但文件缺失时启动会报错。
+
+```bash
+export BASE=http://127.0.0.1:8022
+curl -fsS "$BASE/health"
+curl -fsS "$BASE/v1/models"
+curl -fsS http://127.0.0.1:8012/v1/models
+```
+
+健康状态应为 `ok`，两个列表都应包含 `qwen3-8b` 和 `ordered-best`。按 [API.md](API.md) 发起因果任务。使用有序适配器时请按事件发生顺序提供输入。
+
+## 分开部署两个模块（旧版 causal-best）
+
 以下命令适用于 Linux 和 Bash。示例使用 Python 3.12，项目要求 Python 3.10 或以上。请在包含 `pyproject.toml` 的仓库根目录 `qwen-backend/` 执行命令。如果使用源码压缩包，请先解压到可写目录并进入包含 `pyproject.toml` 的目录。API 与 vLLM 使用独立虚拟环境。已有可用引擎的部署只需安装 API 环境。
 
 ## 1. 准备模型文件

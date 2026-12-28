@@ -1,5 +1,9 @@
 # 因果预测与 vLLM API · 0.2.2
 
+**使用 `start.py` 时**，请先执行 `export BASE=http://127.0.0.1:8022`。下文的 8020 和 `causal-best` 示例对应独立部署。共享模式的 `GET /v1/models` 返回 `qwen3-8b`、`ordered-best` 和已加载的 `forecast`（可选），均可通过 `POST /v1/chat/completions` 的 `model` 选择。省略 `model` 时使用基座。
+
+共享模式的 `/v1/causal/jobs` 使用 `ordered-best`。请按时间先后提交事件。若附带 `文件顺序`、`展示顺序`，服务先按这两个字段排序。同序时保留输入顺序。每对事件只判断前者是否导致后者，正例形成前者指向后者的边。返回的图结构与下文相同。
+
 默认服务地址为 `http://127.0.0.1:8020`。请求体使用 UTF-8 JSON。服务在 `/docs` 提供 Swagger UI，在 `/redoc` 提供阅读版文档，在 `/openapi.json` 提供可导入的 OpenAPI 规范。默认仅监听本机，无需 API Key。参阅 [部署说明](DEPLOY.md) 或导入 [离线 OpenAPI 规范](openapi.json)。
 
 | 模块 | 方法与路径 | 成功响应 |
