@@ -33,7 +33,7 @@ class BackendTest(unittest.TestCase):
         counter.count.side_effect = len
         counter.count_chat.return_value = 100
         stack.enter_context(patch.object(httpx.AsyncHTTPTransport, "handle_async_request", side_effect=self.upstream))
-        self.api = stack.enter_context(TestClient(create_app({**load_config(), "jobs_dir": tmp})))
+        self.api = stack.enter_context(TestClient(create_app({**load_config(), "jobs_dir": tmp, "sessions_dir": tmp + '/sessions'})))
 
     async def upstream(self, request):
         if request.url.path == "/v1/models":
@@ -62,7 +62,7 @@ class BackendTest(unittest.TestCase):
     def test_shared_adapter(self):
         self.models = ["qwen3-8b", "ordered-best"]
         with tempfile.TemporaryDirectory() as tmp, TestClient(create_app({
-            "jobs_dir": tmp, "causal_model": "ordered-best", "chat_adapters": ["ordered-best"],
+            "jobs_dir": tmp, "sessions_dir": tmp + '/sessions', "causal_model": "ordered-best", "chat_adapters": ["ordered-best"],
         })) as api:
             self.assertEqual([m["id"] for m in api.get("/v1/models").json()["data"]], self.models)
             body = {"model": "ordered-best", "messages": [{"role": "user", "content": "判断"}]}

@@ -18,7 +18,7 @@ causal-module = "causal_module.cli:main"
 vllm-module = "vllm_module.serve:main"
 
 [tool.setuptools]
-packages = ["api_module", "causal_module", "vllm_module"]
+packages = ["api_module", "causal_module", "vllm_module", "session_module"]
 include-package-data = false
 
 [tool.setuptools.dynamic]

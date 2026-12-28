@@ -16,6 +16,7 @@
 |---|---|
 | 从源码安装、配置权重、启动和排查问题 | [部署说明 DEPLOY.md](DEPLOY.md) |
 | 提交任务、查询进度、取回结果、取消或调用文本接口 | [接口文档 API.md](API.md) |
+| 保存个人会话、恢复版本、按步骤保存分析结果 | [个人历史 API](API.md#4-个人历史会话) |
 | 导入 Apifox、Postman 或生成客户端 | [OpenAPI 规范 openapi.json](openapi.json) |
 
 ## 服务与代码入口
@@ -25,6 +26,7 @@
 | 目录 | 职责 | 入口和配置 |
 |---|---|---|
 | `api_module/` | HTTP 服务、启动检查、健康检查 | [app.py](api_module/app.py) · [config.yaml](api_module/config.yaml) |
+| `session_module/` | 个人历史鉴权、会话分支、流式保存和分析快照 | [router.py](session_module/router.py) · [store.py](session_module/store.py) |
 | `causal_module/` | 任务调度、事件对推理、图和模式库 | [router.py](causal_module/router.py) · [predict.py](causal_module/predict.py) · [split.py](causal_module/split.py) |
 | `vllm_module/` | 模型服务启动及文本请求转发 | [serve.py](vllm_module/serve.py) · [config.yaml](vllm_module/config.yaml) |
 

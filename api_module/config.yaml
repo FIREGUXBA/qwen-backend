@@ -16,5 +16,6 @@ max_new_tokens: 64
 retries: 1
 
 jobs_dir: runs/api_jobs
+sessions_dir: runs/sessions
 retention_days: 7
 max_jobs: 100

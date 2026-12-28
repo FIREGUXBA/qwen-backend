@@ -224,6 +224,611 @@
         }
       }
     },
+    "/v1/sessions": {
+      "get": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "按最近活动时间分页读取个人历史",
+        "operationId": "sessions_v1_sessions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "新建固定模式会话",
+        "operationId": "create_v1_sessions_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}": {
+      "get": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "读取会话、版本分支与分析快照",
+        "operationId": "detail_v1_sessions__sid__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "修改标题或切换消息版本",
+        "operationId": "change_v1_sessions__sid__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "删除会话及所属分析材料",
+        "operationId": "delete_v1_sessions__sid__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/messages": {
+      "post": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "保存问题并流式生成回复",
+        "operationId": "message_v1_sessions__sid__messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Turn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/messages/{reply}/stop": {
+      "post": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "停止生成并保留已生成正文",
+        "operationId": "stop_v1_sessions__sid__messages__reply__stop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          },
+          {
+            "name": "reply",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Reply"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/messages/{reply}/timing": {
+      "patch": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "记录浏览器测得的耗时和速度",
+        "operationId": "timing_v1_sessions__sid__messages__reply__timing_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          },
+          {
+            "name": "reply",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Reply"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Timing"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/steps": {
+      "post": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "保存确认后的分析步骤及其结果",
+        "operationId": "step_v1_sessions__sid__steps_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Step"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/steps/{reply}/stop": {
+      "post": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "停止本轮分析并记录已完成篇数",
+        "operationId": "stop_step_v1_sessions__sid__steps__reply__stop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          },
+          {
+            "name": "reply",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Reply"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Stop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sessions/{sid}/artifacts/{aid}": {
+      "get": {
+        "tags": [
+          "历史会话"
+        ],
+        "summary": "获取分析结果及其上游引用",
+        "operationId": "artifact_v1_sessions__sid__artifacts__aid__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Sid"
+            }
+          },
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -289,7 +894,7 @@
           },
           "events": {
             "items": {
-              "$ref": "#/components/schemas/Event"
+              "$ref": "#/components/schemas/causal_module__schemas__Event"
             },
             "type": "array",
             "minItems": 1,
@@ -311,6 +916,46 @@
           "events"
         ],
         "title": "CausalRequest"
+      },
+      "Change": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "selectedId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "Change"
       },
       "ChatCompletion": {
         "properties": {
@@ -403,6 +1048,39 @@
         ],
         "title": "ChatRequest"
       },
+      "Create": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "events",
+              "graph",
+              "events_graph",
+              "events_forecast"
+            ],
+            "title": "Mode"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "mode"
+        ],
+        "title": "Create"
+      },
       "Edge": {
         "properties": {
           "cause": {
@@ -437,36 +1115,120 @@
         ],
         "title": "Edge"
       },
-      "Event": {
+      "Events": {
         "properties": {
-          "事件编号": {
+          "task": {
             "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "事件编号",
-            "examples": [
-              "e1"
-            ]
+            "const": "events",
+            "title": "Task"
           },
-          "原句": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "原句",
-            "examples": [
-              "连续降雨导致河流水位上涨。"
-            ]
+          "articles": {
+            "items": {
+              "$ref": "#/components/schemas/Story"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Articles"
           }
         },
-        "additionalProperties": true,
+        "additionalProperties": false,
         "type": "object",
         "required": [
-          "事件编号",
-          "原句"
+          "task",
+          "articles"
         ],
-        "title": "Event"
+        "title": "Events"
       },
-      "Graph": {
+      "Forecast": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "const": "forecast",
+            "title": "Task"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Sourceid"
+          },
+          "keyNodes": {
+            "type": "boolean",
+            "title": "Keynodes"
+          },
+          "focus": {
+            "type": "string",
+            "title": "Focus"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Story"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "sourceId",
+          "keyNodes",
+          "focus",
+          "graph"
+        ],
+        "title": "Forecast"
+      },
+      "ForecastOptions": {
+        "properties": {
+          "keyNodes": {
+            "type": "boolean",
+            "title": "Keynodes"
+          },
+          "focus": {
+            "type": "string",
+            "title": "Focus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "keyNodes",
+          "focus"
+        ],
+        "title": "ForecastOptions"
+      },
+      "Graph-Input": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "const": "graph",
+            "title": "Task"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Sourceid"
+          },
+          "indices": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Indices"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Story"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "sourceId",
+          "indices",
+          "graph"
+        ],
+        "title": "Graph"
+      },
+      "Graph-Output": {
         "properties": {
           "doc_id": {
             "type": "string",
@@ -656,7 +1418,7 @@
       "JobResult": {
         "properties": {
           "graph": {
-            "$ref": "#/components/schemas/Graph"
+            "$ref": "#/components/schemas/Graph-Output"
           },
           "pattern_library": {
             "anyOf": [
@@ -760,6 +1522,34 @@
         ],
         "title": "Models"
       },
+      "NewSession": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "events",
+              "graph",
+              "events_graph",
+              "events_forecast"
+            ],
+            "title": "Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "mode"
+        ],
+        "title": "NewSession"
+      },
       "PatternLibrary": {
         "properties": {
           "instances": {
@@ -801,6 +1591,344 @@
         ],
         "title": "Progress"
       },
+      "Step": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "create": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentid"
+          },
+          "userId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Userid"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "replyId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Replyid"
+          },
+          "analysis": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Events"
+              },
+              {
+                "$ref": "#/components/schemas/Graph-Input"
+              },
+              {
+                "$ref": "#/components/schemas/Forecast"
+              }
+            ],
+            "title": "Analysis",
+            "discriminator": {
+              "propertyName": "task",
+              "mapping": {
+                "events": "#/components/schemas/Events",
+                "forecast": "#/components/schemas/Forecast",
+                "graph": "#/components/schemas/Graph-Input"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "replyId",
+          "analysis"
+        ],
+        "title": "Step"
+      },
+      "Stop": {
+        "properties": {
+          "completed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Completed",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Stop"
+      },
+      "Story": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "short": {
+            "type": "string",
+            "title": "Short"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "paragraphs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paragraphs"
+          },
+          "originalText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originaltext"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/session_module__schemas__Event"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Events"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "edges": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "partialGraph": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partialgraph"
+          },
+          "forecast": {
+            "type": "string",
+            "title": "Forecast"
+          },
+          "watch": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Watch"
+          },
+          "predictionOptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "short",
+          "source",
+          "date",
+          "paragraphs",
+          "events",
+          "rows",
+          "edges",
+          "forecast",
+          "watch"
+        ],
+        "title": "Story"
+      },
+      "Timing": {
+        "properties": {
+          "firstTextMs": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firsttextms"
+          },
+          "elapsedMs": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Elapsedms"
+          },
+          "tokensPerSecond": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokenspersecond"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "elapsedMs"
+        ],
+        "title": "Timing"
+      },
+      "Turn": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "create": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewSession"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentid"
+          },
+          "userId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Userid"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "replyId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+            "title": "Replyid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "replyId"
+        ],
+        "title": "Turn"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -840,6 +1968,65 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "causal_module__schemas__Event": {
+        "properties": {
+          "事件编号": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "事件编号",
+            "examples": [
+              "e1"
+            ]
+          },
+          "原句": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "原句",
+            "examples": [
+              "连续降雨导致河流水位上涨。"
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "事件编号",
+          "原句"
+        ],
+        "title": "Event"
+      },
+      "session_module__schemas__Event": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "evidence",
+          "note"
+        ],
+        "title": "Event"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

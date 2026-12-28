@@ -4,7 +4,7 @@
 
 共享模式的 `/v1/causal/jobs` 使用 `ordered-best`。请按时间先后提交事件。若附带 `文件顺序`、`展示顺序`，服务先按这两个字段排序。同序时保留输入顺序。每对事件只判断前者是否导致后者，正例形成前者指向后者的边。返回的图结构与下文相同。
 
-默认服务地址为 `http://127.0.0.1:8020`。请求体使用 UTF-8 JSON。服务在 `/docs` 提供 Swagger UI，在 `/redoc` 提供阅读版文档，在 `/openapi.json` 提供可导入的 OpenAPI 规范。默认仅监听本机，无需 API Key。参阅 [部署说明](DEPLOY.md) 或导入 [离线 OpenAPI 规范](openapi.json)。
+默认服务地址为 `http://127.0.0.1:8020`。请求体使用 UTF-8 JSON。服务在 `/docs` 提供 Swagger UI，在 `/redoc` 提供阅读版文档，在 `/openapi.json` 提供可导入的 OpenAPI 规范。默认仅监听本机。个人历史接口需提供 Bearer 凭证，其余接口无需 API Key。参阅 [部署说明](DEPLOY.md) 或导入 [离线 OpenAPI 规范](openapi.json)。
 
 | 模块 | 方法与路径 | 成功响应 |
 |---|---|---|
@@ -13,6 +13,7 @@
 | 因果预测 | `DELETE /v1/causal/jobs/{job_id}` | `202` 取消请求已接受 |
 | vLLM | `GET /v1/models` | `200` 可直接调用的文本模型列表 |
 | vLLM | `POST /v1/chat/completions` | `200` JSON 或 SSE 文本流 |
+| 个人历史 | `/v1/sessions` 及子路径 | [会话、消息与分析快照](#4-个人历史会话) |
 | 服务状态 | `GET /health` | `200` 上游模型与本地任务统计 |
 
 ## 1. 从一篇文档得到因果图
@@ -157,3 +158,107 @@ curl -N "$BASE/v1/chat/completions" -H 'Content-Type: application/json' -d '{
 | `503` | 健康检查发现上游异常或缺少模型，检查 `error` |
 
 本地请求错误通常通过 `detail` 返回。字段校验错误为包含 `loc` 和 `msg` 的列表，业务校验可能返回字符串或包含 token 统计的对象。上游已返回的 HTTP 错误保留原状态和响应体。异步任务失败时查询接口仍返回 `200`，需读取任务的 `status` 与 `error`。
+
+## 4. 个人历史会话
+
+`/v1/sessions` 的每个请求都需携带 `Authorization: Bearer <凭证>`，缺失或无效时返回 `401`。同一部署的凭证可读写该实例的全部个人历史，供同一使用者在不同设备上使用。凭证存放在 API 的 `sessions_dir/access.token`，SQLite 数据库 `sessions_dir/history.db` 持久保存会话、消息分支、新闻和分析结果。默认目录为 `runs/sessions`。见 [部署说明](DEPLOY.md#个人历史的凭证与存储)。
+
+| 方法 | 路径 | 成功响应 |
+|---|---|---|
+| GET | `/v1/sessions?limit=30&cursor=…` | `200`，`items` 和 `next`。按最近活动降序，`limit` 可取 1–100，下一页传回 `next`，为 `null` 时已到末页 |
+| POST | `/v1/sessions` | `201`，创建空会话。提供 `title`、`mode`，可选 `id` |
+| GET | `/v1/sessions/{sid}` | `200`，会话详情及所有版本的 `messages` |
+| PATCH | `/v1/sessions/{sid}` | `200`，传 `revision` 及 `title` 或 `selectedId` 之一，修改标题或选中消息版本 |
+| DELETE | `/v1/sessions/{sid}?revision=…` | `204`，删除会话、消息和所属分析材料 |
+| POST | `/v1/sessions/{sid}/messages` | `200`，保存本轮问答并返回对话 SSE |
+| POST | `/v1/sessions/{sid}/messages/{reply}/stop` | `204`，停止仍在生成的对话回复。通过会话详情确认状态 |
+| PATCH | `/v1/sessions/{sid}/messages/{reply}/timing` | `204`，为已有统计的回复补充 `elapsedMs`，可选 `firstTextMs`、`tokensPerSecond` |
+| POST | `/v1/sessions/{sid}/steps` | `200`，保存已确认的分析步骤和客户端结果，返回会话摘要 |
+| POST | `/v1/sessions/{sid}/steps/{reply}/stop` | `200`，标记当前分支末尾的分析回复已停止，返回会话摘要 |
+| GET | `/v1/sessions/{sid}/artifacts/{aid}` | `200`，读取分析结果 `story`、`task`、`replyId` 和上游结果 `sourceArtifactId` |
+
+会话模式在创建时固定。
+
+| `mode` | 用途 | 提交顺序 |
+|---|---|---|
+| `chat` | 普通对话 | `/messages` |
+| `events` | 事件抽取 | `/steps` 的 `events` |
+| `graph` | 因果图构建 | 先用 `events` 保存导入的事件清单，再用 `graph` 构图 |
+| `events_graph` | 提取与构图 | `events` → `graph` |
+| `events_forecast` | 态势预测全流程 | `events` → `graph` → `forecast` |
+
+### 首次提交、版本和续聊
+
+首次调用 `/messages` 或 `/steps` 可在同一请求传 `create: {title, mode}` 和 `revision: 0`，由路径指定新会话 ID。创建会话、写入问答和选择分支在同一个 SQLite 事务完成，首个分析步骤的结果也一并写入。首轮校验失败会整体回滚。普通对话提交后才开始流式生成，生成失败也可查询已保存的问答。若已通过 `POST /v1/sessions` 创建空会话，首次提交时省略 `create`。
+
+续聊先 GET 详情，从 `rootMessageId` 沿每条消息的 `selectedChildId` 找到当前分支。提交新一轮时传最新 `revision`、末尾回复的 ID 作为 `parentId`，并提供新的 `userId`、`replyId` 和 `content`。首轮省略 `parentId`。编辑问题时，从其前一条助手消息分出新版本，编辑首条问题时省略 `parentId`。重新生成时，`parentId` 指向当前分支上的原问题，提供新的 `replyId`，省略 `userId` 和 `content`。重新生成分析回复时还须提交与原请求一致的 `analysis`。历史分支均可从详情读取，并用 `selectedId` 切换。
+
+添加问答或分析步骤、修改标题、切换版本和标记分析停止都会递增会话 `revision`。对话生成进度、终态写入和耗时上报沿用该轮已提交的版本。遇到 `409` 时先重新读取详情，确认版本和当前分支。会话生成中时，追加、改名、切换和删除也会返回 `409`。
+
+对话 SSE 的正文仍在 `choices[0].delta.content`。收到带 `error.message` 的事件或流结束时，可查询详情中的 `stage`、回复正文、`stopped`、`error` 和 `stats`。手动停止或断开 SSE 后，服务保留问题和已生成的正文。续聊时使用所选分支，停止的问答可继续作为上下文，有 `error` 的问答对会被跳过。
+
+以下 Bash 示例沿用 `BASE`，也可将其设为共享部署的 `http://127.0.0.1:8022`。在可信终端输入凭证，输入内容不回显。
+
+```bash
+BASE=${BASE:-http://127.0.0.1:8020}
+read -rsp '个人历史凭证 ' HISTORY_TOKEN
+printf '\n'
+export HISTORY_TOKEN
+history_curl() {
+  curl -fsS --header @<(printf 'Authorization: Bearer %s\n' "$HISTORY_TOKEN") "$@"
+}
+
+SID=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
+history_curl "$BASE/v1/sessions?limit=10"
+history_curl -N "$BASE/v1/sessions/$SID/messages" \
+  -H 'Content-Type: application/json' -d '{
+    "revision": 0, "create": {"title": "暴雨", "mode": "chat"},
+    "userId": "question-1", "replyId": "reply-1", "content": "暴雨造成了什么？"
+  }'
+history_curl "$BASE/v1/sessions/$SID"
+# 本例首轮提交后的 revision 为 1，当前末尾为 reply-1。
+history_curl -N "$BASE/v1/sessions/$SID/messages" \
+  -H 'Content-Type: application/json' -d '{
+    "revision": 1, "parentId": "reply-1", "userId": "question-2",
+    "replyId": "reply-2", "content": "接下来要关注什么？"
+  }'
+```
+
+在第二轮还在生成时，可在另一个终端复用 `history_curl`、`BASE` 和凭证，并将 `SID` 设为同一个会话 ID。
+
+```bash
+history_curl -X POST "$BASE/v1/sessions/$SID/messages/reply-2/stop"
+history_curl "$BASE/v1/sessions/$SID"
+```
+
+### 分析快照、上游引用和停止
+
+客户端在用户确认后提交本地演示结果。`/steps` 校验并保存快照。模型因果推理使用第 1 节的 `/v1/causal/jobs`。每个 `analysis` 通过 `task` 区分，回读详情时可从回复的 `analysis` 恢复界面，用 `artifactIds` 读取对应结果。
+
+| `analysis.task` | 快照内容 |
+|---|---|
+| `events` | `articles` 为独立文章快照数组，可一次保存 1–100 篇。导入事件清单也使用此步骤 |
+| `graph` | `sourceId` 指向当前分支上游的抽取或导入回复，`indices` 是至少两个按升序排列、不重复的原事件下标。`graph` 是选中该篇文章及节点后的快照 |
+| `forecast` | `sourceId` 指向当前分支上游且未停止的构图回复。传 `keyNodes`、`focus` 和带预测内容的 `graph`，其 `predictionOptions` 须匹配这两个参数，并沿用上游节点、排布和连线 |
+
+分析的停止发生在客户端。将已保存的当前步骤标为停止时，调用 `/steps/{reply}/stop` 并传 `{"completed": 1}`（示例表示已完成一篇，默认 `0`）。抽取步骤只开放原顺序中已完成篇数对应的结果，后续仍可引用这些文章构图。构图和预测步骤停止时传 `0`。打开历史后，读取当前分支、可用 `artifactIds` 和最新 `revision`，再提交下一项已确认的分析，或切回其他版本。
+
+以下示例复用上面的 `history_curl`，保存一篇客户端事件快照并读取结果。`sourceArtifactId` 在抽取结果中为 `null`，构图和预测结果返回所引用的上游结果 ID。
+
+```bash
+NEWS_SID=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
+history_curl "$BASE/v1/sessions/$NEWS_SID/steps" \
+  -H 'Content-Type: application/json' -d '{
+    "revision": 0, "create": {"title": "暴雨新闻", "mode": "events_graph"},
+    "userId": "extract-question", "replyId": "extract-reply", "content": "提取新闻事件",
+    "analysis": {"task": "events", "articles": [{
+      "id": "rain", "title": "暴雨与交通", "short": "道路积水", "source": "示例新闻", "date": "2026-06-01",
+      "paragraphs": ["暴雨导致道路积水。"],
+      "events": [{"label": "暴雨", "evidence": "暴雨", "note": "天气"},
+                 {"label": "道路积水", "evidence": "道路积水", "note": "交通"}],
+      "rows": [[0, 1]], "edges": [], "forecast": "", "watch": []
+    }]}
+  }'
+AID=$(history_curl "$BASE/v1/sessions/$NEWS_SID" | python3 -c 'import json,sys; print(next(m for m in json.load(sys.stdin)["messages"] if m["id"] == "extract-reply")["artifactIds"][0])')
+history_curl "$BASE/v1/sessions/$NEWS_SID/artifacts/$AID"
+```

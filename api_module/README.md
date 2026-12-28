@@ -1,6 +1,6 @@
 # 因果预测与 vLLM 后端
 
-一个 FastAPI 应用提供因果预测和 vLLM 两组接口。调用方统一访问 `http://127.0.0.1:8020`。GPU 推理引擎独立运行，默认地址为 `http://127.0.0.1:8010/v1`。接口示例见 [API 文档](API.md)。
+一个 FastAPI 应用提供因果预测、vLLM 和个人历史接口。调用方统一访问 `http://127.0.0.1:8020`。GPU 推理引擎独立运行，默认地址为 `http://127.0.0.1:8010/v1`。接口示例见 [API 文档](API.md)。
 
 ## 安装与启动
 
@@ -21,11 +21,12 @@ API 进程默认读取包内 `api_module/config.yaml`。可设置 `CAUSAL_API_CO
 ```yaml
 port: 8021
 jobs_dir: runs/api_jobs_test
+sessions_dir: runs/sessions_test
 vllm_base_url: http://127.0.0.1:8010/v1
 tokenizer_path: models/Qwen3-8B
 ```
 
-并行测试时先用 `curl http://127.0.0.1:8021/health` 验证，再执行 `export BASE=http://127.0.0.1:8021` 运行 API 文档示例。同一任务目录只允许一个进程运行，使用单 worker。任务保存在本地文件中。服务默认绑定回环地址，未内置鉴权，跨机器部署时应限制访问范围。
+并行测试时先用 `curl http://127.0.0.1:8021/health` 验证，再执行 `export BASE=http://127.0.0.1:8021` 运行 API 文档示例。各实例使用独立的任务和会话目录，使用单 worker。`sessions_dir` 默认位于 `runs/sessions`，其中 `access.token` 是个人历史凭证，`history.db` 是 SQLite 数据库。仅历史接口校验凭证，其余接口跨机器部署时应限制访问范围。
 
 ## 并发设置
 

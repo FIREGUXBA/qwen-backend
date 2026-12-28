@@ -40,7 +40,7 @@ class ThroughputTest(unittest.IsolatedAsyncioTestCase):
                 patch("api_module.app.TokenCounter"),
                 patch("api_module.app.ModelService.check_models"),
             ):
-                app = create_app({**cfg, "jobs_dir": tmp})
+                app = create_app({**cfg, "jobs_dir": tmp, "sessions_dir": tmp + '/sessions'})
                 transport = httpx.ASGITransport(app=app)
                 async with (
                     app.router.lifespan_context(app),

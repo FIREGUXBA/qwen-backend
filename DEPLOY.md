@@ -41,6 +41,25 @@ curl -fsS http://127.0.0.1:8012/v1/models
 
 健康状态应为 `ok`，两个列表都应包含 `qwen3-8b` 和 `ordered-best`。按 [API.md](API.md) 发起因果任务。使用有序适配器时请按事件发生顺序提供输入。
 
+## 个人历史的凭证与存储
+
+共享和分开部署均从 API YAML 读取 `sessions_dir`，默认是 `runs/sessions`。相对路径以 `CAUSAL_PROJECT_ROOT` 为基准，未设置时以启动目录为基准。可通过 `CAUSAL_API_CONFIG` 指向自定义 YAML，并将 `sessions_dir` 设为绝对路径。为每个 API 实例分配独立、可持久写入的目录，使用单 worker。
+
+API 启动时在目录内创建 `access.token`（首次生成时文件权限为 `0600`），随后沿用同一文件。该凭证用于 `/v1/sessions` 及其子路径，同一凭证可读写该实例的全部个人历史。请通过可信渠道将凭证交给使用者。`history.db` 是启用 WAL 的 SQLite 数据库，保存会话、问答版本、新闻和分析快照，因果任务的清理规则只作用于 `jobs_dir`。API 重启后，先前仍在生成的对话会标记为已停止，并保留最近一次写入的正文。备份或迁移时可先停 API，再备份整个历史目录。恢复原目录和凭证即可继续访问原历史。
+
+在 API 主机上可用 Bash 验收个人历史。若采用分开部署，将 `BASE` 设为 `http://127.0.0.1:8020`。如已自定义历史目录，先将 `SESSIONS_DIR` 设为实际路径。命令只输出历史列表。
+
+```bash
+BASE=${BASE:-http://127.0.0.1:8022}
+SESSIONS_DIR=${SESSIONS_DIR:-${CAUSAL_PROJECT_ROOT:-$PWD}/runs/sessions}
+HISTORY_TOKEN=$(<"$SESSIONS_DIR/access.token")
+curl -fsS --header @<(printf 'Authorization: Bearer %s\n' "$HISTORY_TOKEN") \
+  "$BASE/v1/sessions?limit=1"
+unset HISTORY_TOKEN
+```
+
+远程设备可通过 SSH 转发访问仅监听本机的 API，并使用同一凭证读取历史。共享部署示例为 `ssh -N -L 8022:127.0.0.1:8022 用户名@服务器地址`。浏览器使用历史凭证连接本机转发端口。对外提供服务时在网关使用 HTTPS、认证和访问控制。操作示例见 [个人历史 API](API.md#4-个人历史会话)。
+
 ## 分开部署两个模块（旧版 causal-best）
 
 以下命令适用于 Linux 和 Bash。示例使用 Python 3.12，项目要求 Python 3.10 或以上。请在包含 `pyproject.toml` 的仓库根目录 `qwen-backend/` 执行命令。如果使用源码压缩包，请先解压到可写目录并进入包含 `pyproject.toml` 的目录。API 与 vLLM 使用独立虚拟环境。已有可用引擎的部署只需安装 API 环境。
@@ -57,7 +76,9 @@ qwen-backend/
 ├── vllm_module/
 ├── models/Qwen3-8B/        # 模型配置、分词器、基座权重及索引
 ├── outputs/best_adapter/   # adapter_config.json 和 adapter_model.safetensors
-└── runs/api_jobs/          # API 运行时创建，需要写权限
+└── runs/
+    ├── api_jobs/           # 因果任务目录，API 运行时创建
+    └── sessions/           # 个人历史目录，API 运行时创建
 ```
 
 若权重已存放在其他位置，可在两个终端将 `CAUSAL_PROJECT_ROOT` 设为该布局的实际根目录，或在 YAML 中改用绝对路径。未设置该环境变量时默认使用进程启动目录。API 必须能在本地读取与推理模型匹配的分词器，即使引擎在另一台主机上。
@@ -124,8 +145,9 @@ curl -fsS "$BASE/openapi.json" | python3 -c 'import json,sys; print(json.load(sy
 | `max_context_tokens`、`max_new_tokens` | 32768、64 | API 总上下文预算和为生成预留的 token 数 |
 | `max_model_len`、`gpu_memory_utilization` | 32768、0.75 | vLLM 上下文长度与显存预算比例 |
 | `jobs_dir`、`retention_days`、`max_jobs` | `runs/api_jobs`、7、100 | 本地任务目录和启动时的历史清理规则 |
+| `sessions_dir` | `runs/sessions` | 个人历史 SQLite 和访问凭证所在目录，需要写权限 |
 
-每个 API 实例使用独立 `jobs_dir`，单 worker 运行。服务默认仅本机可访问，未内置身份认证。远程调试可在客户端使用 `ssh -N -L 8020:127.0.0.1:8020 用户名@服务器地址`，然后打开本机 `http://127.0.0.1:8020/docs`。线上对外提供访问时应在网关配置认证和访问控制。
+每个 API 实例使用独立 `jobs_dir`，单 worker 运行。服务默认仅本机可访问，个人历史接口验证 Bearer 凭证，其余接口无需凭证。远程调试可在客户端使用 `ssh -N -L 8020:127.0.0.1:8020 用户名@服务器地址`，然后打开本机 `http://127.0.0.1:8020/docs`。线上对外提供访问时应在网关配置认证和访问控制。
 
 停止服务前先完成或取消任务并保存结果，再在终端 B、A 依次按 `Ctrl+C`。重启时顺序相反。模式库只保存在内存中，需要长期使用时请提前导出完整响应。
 

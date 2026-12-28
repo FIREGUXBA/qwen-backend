@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from causal_module.data import TokenCounter
 from causal_module.jobs import JobManager
 from causal_module.router import router as causal_router
+from session_module.router import configure as configure_history, router as session_router
 from vllm_module.gateway import VLLMClient
 from vllm_module.router import router as vllm_router
 from vllm_module.service import ModelService
@@ -42,6 +43,7 @@ def create_app(config: dict | None = None) -> FastAPI:
         try:
             app.state.models = ModelService(client, cfg["text_model"], cfg["causal_model"], cfg.get("chat_adapters", []))
             await app.state.models.check_models()
+            configure_history(app, cfg['sessions_dir'])
             app.state.counter = TokenCounter(cfg["tokenizer_path"])
             jobs = JobManager(
                 cfg["jobs_dir"], client,
@@ -66,6 +68,7 @@ def create_app(config: dict | None = None) -> FastAPI:
     app.state.cfg = cfg
     app.include_router(causal_router)
     app.include_router(vllm_router)
+    app.include_router(session_router)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):

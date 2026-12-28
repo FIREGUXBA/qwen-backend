@@ -1,6 +1,8 @@
 # 因果预测与 vLLM API · 0.2.2
 
-默认服务地址为 `http://127.0.0.1:8020`。请求体使用 UTF-8 JSON。服务在 `/docs` 提供 Swagger UI，在 `/redoc` 提供阅读版文档，在 `/openapi.json` 提供可导入的 OpenAPI 规范。默认仅监听本机，无需 API Key。部署步骤见 [README](README.md)。
+默认服务地址为 `http://127.0.0.1:8020`。请求体使用 UTF-8 JSON。服务在 `/docs` 提供 Swagger UI，在 `/redoc` 提供阅读版文档，在 `/openapi.json` 提供可导入的 OpenAPI 规范。默认仅监听本机。个人历史接口要求 `Authorization: Bearer <凭证>`，凭证见 `sessions_dir/access.token`。部署步骤见 [README](README.md)。
+
+`GET /v1/sessions` 分页列出会话，`GET /v1/sessions/{sid}` 恢复所有版本。使用 `/v1/sessions/{sid}/messages` 发送需要保存的对话，使用 `/v1/sessions/{sid}/steps` 保存客户端确认的分析快照。首次提交包含 `create`（含 `title` 和固定的 `mode`）、`revision: 0`、`userId`、`replyId` 和 `content`，分析步骤另附 `analysis`。后续提交使用最新 `revision` 和所选分支的 `parentId`。原有 `/v1/chat/completions` 保持无状态。
 
 | 模块 | 方法与路径 | 成功响应 |
 |---|---|---|

@@ -24,6 +24,7 @@ DEFAULTS = {
     "max_new_tokens": 64,
     "retries": 1,
     "jobs_dir": "runs/api_jobs",
+    "sessions_dir": "runs/sessions",
     "retention_days": 7,
     "max_jobs": 100,
 }
@@ -33,7 +34,7 @@ def load_config(path: str | None = None) -> dict:
     cfg = dict(DEFAULTS)
     config_path = Path(path or os.environ.get("CAUSAL_API_CONFIG") or PKG_DIR / "config.yaml")
     cfg.update(yaml.safe_load(config_path.read_text(encoding="utf-8")) or {})
-    for key in ("tokenizer_path", "jobs_dir"):
+    for key in ("tokenizer_path", "jobs_dir", "sessions_dir"):
         p = Path(str(cfg[key]))
         if not p.is_absolute():
             cfg[key] = str((PROJECT_ROOT / p).resolve())
