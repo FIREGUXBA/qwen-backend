@@ -1,0 +1,4 @@
+include api_module/requirements.txt causal_module/requirements.txt vllm_module/requirements.txt
+include scripts/bench_chat.py
+recursive-include api_module/tests *.py
+recursive-include causal_module/tests *.py

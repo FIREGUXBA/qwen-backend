@@ -1,0 +1,6 @@
+fastapi>=0.110
+pydantic>=2.4
+uvicorn>=0.29
+httpx>=0.27
+PyYAML>=6
+transformers>=4.40

@@ -1,0 +1,21 @@
+# vllm_module 默认配置。相对路径按项目根目录解析。
+model: models/Qwen3-8B
+served_model_name: qwen3-8b
+host: 127.0.0.1
+port: 8010
+cuda_visible_devices: "1"
+tensor_parallel_size: 1
+dtype: bfloat16
+max_model_len: 32768
+gpu_memory_utilization: 0.75
+max_num_seqs: 64
+max_num_batched_tokens: 2048
+enable_prefix_caching: true
+enable_chunked_prefill: true
+enforce_eager: false
+enable_lora: true
+max_lora_rank: 32
+
+# 名称 -> LoRA 路径。请求 chat/completions 时把 model 写成这里的名称即可。
+adapters:
+  causal-best: outputs/best_adapter

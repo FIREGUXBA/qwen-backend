@@ -1,0 +1,13 @@
+# causal_module 默认配置。相对路径按项目根目录解析。
+base_url: http://127.0.0.1:8010/v1
+api_key: EMPTY
+model: causal-best
+
+request_timeout: 180
+max_concurrency: 32
+max_input_tokens: 32768
+max_new_tokens: 64
+prompt_overhead_tokens: 128
+
+tokenizer_path: models/Qwen3-8B
+output_root: runs

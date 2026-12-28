@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=66.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qwen-causal-backend"
+dynamic = ["version", "dependencies"]
+description = "FastAPI backend for causal graph prediction and vLLM chat"
+readme = "api_module/README.md"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+gpu = ["vllm==0.11.2"]
+
+[project.scripts]
+api-module = "api_module.__main__:main"
+causal-module = "causal_module.cli:main"
+vllm-module = "vllm_module.serve:main"
+
+[tool.setuptools]
+packages = ["api_module", "causal_module", "vllm_module"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "api_module.__version__"}
+dependencies = {file = ["api_module/requirements.txt"]}
+
+[tool.setuptools.package-data]
+"*" = ["config.yaml", "README.md"]
+api_module = ["API.md"]

@@ -1,0 +1,3 @@
+httpx>=0.27
+PyYAML>=6
+transformers>=4.40
